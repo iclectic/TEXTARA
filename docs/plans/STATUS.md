@@ -10,12 +10,12 @@ Baseline 7892d96. Rows follow the task order in the root plan. Done refers to im
 - Done 1.2 schema, transactional upgrade callbacks, single-source tags and retained search design — docs/architecture/schema.md, data/database/database_helper.
 - Done 1.3 hooks and missing-file views — main.dart, core/errors/local_error_log, screens/reader/{epub,pdf}_reader_view.
 - Done 1.4 workflow, startup test and local equivalent — .github/workflows/flutter-ci.yml, test/widget_test, tool/check.sh, README.md.
-- Needs human exit PR checks if hosted Actions unavailable.
+- Partial exit automation pending per-commit hosted verification — .github/workflows/flutter-ci.yml.
 
 ## 2 · Daily reading
 
 - Done 2.1 location model, coalescing, lifecycle flush, cache and chapter labels — domain/entities/reader_location, providers/reader_providers, screens/reader/reader_screen, data/services/epub_chapter_cache, test/unit/reading_progress_writer_test.
-- Done 2.2 editor and delete undo — widgets/reader/{annotation_editor_sheet,annotations_sheet}.
+- Partial 2.2 editor and delete undo. Undo restores the highlight but loses thread reflections and ordering — widgets/reader/{annotation_editor_sheet,annotations_sheet}.
 - Partial 2.1–2.2 resume, marks, bookmark navigation and exit. Plan to retain chapter fraction on reflow/reopen, prefer selection offsets, fix one-based PDF jumps and finish thresholds. screens/reader/, widgets/reader/toc_sheet.
 - Done 2.3 ranked search, passage navigation, debounce, states, cap and ranking tests — providers/library_providers, screens/library/library_screen, data/database/book_dao, test/unit/search_ranking_test.
 - Done 2.4 batching, cancellation, sample and duplicate choices — data/services/import_service, screens/onboarding/onboarding_screen, assets/sample/welcome_to_textara.epub.
@@ -42,7 +42,7 @@ Baseline 7892d96. Rows follow the task order in the root plan. Done refers to im
 
 - Done 5.1 TTS provider, static controls, no permission_handler — providers/tts_providers, widgets/reader/reader_app_bar, pubspec.yaml.
 - Done 5.2 retained offline lookup — domain/services/dictionary_lookup, test/unit/dictionary_lookup_test.
-- Done 5.3 incoming plumbing, filters, document types and drops — android/app/src/main/AndroidManifest.xml, android/app/src/main/kotlin/com/textara/textara/MainActivity.kt, ios/Runner/{Info.plist,SceneDelegate.swift,AppDelegate.swift}, macos/Runner/MainFlutterWindow.swift, data/services/incoming_bridge, test/unit/incoming_requests_test.
+- Done 5.3 incoming plumbing, filters, document types and drops — android/app/src/main/AndroidManifest.xml, android/app/src/main/kotlin/com/textara/textara/MainActivity.kt, ios/Runner/{Info.plist,SceneDelegate.swift,AppDelegate.swift}, macos/Runner/{MainFlutterWindow,AppDelegate}.swift, data/services/incoming_bridge, test/unit/incoming_requests_test.
 - Done 5.4 SQLite stats and Settings counts, widget deferred by plan — data/database/reading_stats_dao, screens/settings/settings_screen.
 - Done 5.5 snippet share and format contract, 5.6 local-only and off by default — widgets/reader/annotations_sheet, core/constants/enums, providers/settings_providers.
 - Partial 5.1, 5.4–5.6 and exit. Plan to expose pause, voice and rate, stop counting background time, export all notes and schedule at a chosen local time. domain/services/tts_controller, screens/reader/reader_screen, data/services/{export_service,reading_reminder_service}.

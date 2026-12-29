@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:sqflite/sqflite.dart';
@@ -111,7 +110,10 @@ class ExportService {
       }
 
       final collections = backup.collections.map((c) => c.id).toSet();
-      if (collections.length != backup.collections.length) return null;
+      if (collections.length != backup.collections.length ||
+          collections.any((id) => id.trim().isEmpty || id.contains(','))) {
+        return null;
+      }
       for (final book in backup.books) {
         if (!await safe(book.filePath, 'books', {'.${book.format.name}'}) ||
             (book.coverPath != null &&
@@ -120,8 +122,9 @@ class ExportService {
                   '.jpeg',
                   '.png',
                 })) ||
-            !collections.containsAll(book.collectionIds))
+            !collections.containsAll(book.collectionIds)) {
           return null;
+        }
       }
 
       final db = await DatabaseHelper().database;

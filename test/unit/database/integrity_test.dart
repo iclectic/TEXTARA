@@ -1,16 +1,17 @@
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:textara/core/constants/app_constants.dart';
-import 'package:textara/domain/entities/reader_settings.dart';
-import 'package:textara/presentation/providers/reader_providers.dart';
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:textara/data/database/database_helper.dart';
+import 'package:textara/core/constants/app_constants.dart';
 import 'package:textara/data/database/book_dao.dart';
+import 'package:textara/data/database/database_helper.dart';
 import 'package:textara/data/services/export_service.dart';
 import 'package:textara/data/services/import_service.dart';
+import 'package:textara/domain/entities/reader_settings.dart';
+import 'package:textara/presentation/providers/reader_providers.dart';
 
 class Documents extends PathProviderPlatform {
   Documents(this.dir);
@@ -126,6 +127,10 @@ void main() {
       final export = ExportService.create();
       final backup = await export.exportBackup();
       await db.delete('book_collections');
+      await db.execute(
+        "INSERT INTO highlights(id,book_id,selected_text,note,start_offset,end_offset,created_at,updated_at) VALUES('new',?,'quote','Later note',0,5,'2025-01-01','2025-01-01')",
+        [book.id],
+      );
       final latest = '${dir.path}/books/new.epub';
       await db.update('books', {'title': 'Later', 'file_path': latest});
       final invalid = File('${dir.path}/invalid.json');
@@ -144,10 +149,12 @@ void main() {
       );
       expect(await export.importBackup(backup), isNull);
       expect((await db.query('books')).single['title'], 'Later');
+      expect(await db.query('book_collections'), isEmpty);
       await db.execute('DROP TRIGGER blocked');
       expect(await export.importBackup(backup), isNotNull);
       expect((await db.query('books')).single['title'], book.title);
       expect(await db.query('reading_sessions'), hasLength(1));
+      expect((await db.query('highlights')).single['note'], 'Later note');
       expect((await db.query('books')).single['file_path'], latest);
       expect((await db.query('book_collections')).single['collection_id'], 'c');
     },
