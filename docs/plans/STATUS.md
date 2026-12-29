@@ -5,7 +5,8 @@ Baseline 7892d96. Rows follow the task order in the root plan. Done refers to im
 ## 1 · Reliability
 
 - Done 1.1 split, DAO access, contracts and characterization — providers/{database,library,reader,settings,threads,import}_providers, domain/repositories/, data/repositories/, test/unit/library_repository_test.
-- Partial 1.1 commands, 1.2 parity, membership and restore, 1.3 failure handling, 1.4 lint and exit integrity. Plan to move import and capture operations behind commands, map failures, commit book/index together, migrate legacy membership and test rollback and v1/v2 survival. data/database/{book_dao,database_helper}, data/services/{import_service,export_service}, analysis_options.yaml.
+- Done 1.2 parity, membership and transactional merge restore — test/unit/database/integrity_test, data/database/database_helper and data/services/export_service. Existing local files take priority. Backups reference local paths and cannot transfer files between devices.
+- Partial 1.1 commands, 1.3 failure handling, 1.4 lint and exit integrity. Plan to move import and capture operations behind commands, map failures, commit book/index together. data/database/{book_dao,database_helper}, data/services/{import_service,export_service}, analysis_options.yaml.
 - Done 1.2 schema, transactional upgrade callbacks, single-source tags and retained search design — docs/architecture/schema.md, data/database/database_helper.
 - Done 1.3 hooks and missing-file views — main.dart, core/errors/local_error_log, screens/reader/{epub,pdf}_reader_view.
 - Done 1.4 workflow, startup test and local equivalent — .github/workflows/flutter-ci.yml, test/widget_test, tool/check.sh, README.md.
@@ -18,7 +19,7 @@ Baseline 7892d96. Rows follow the task order in the root plan. Done refers to im
 - Partial 2.1–2.2 resume, marks, bookmark navigation and exit. Plan to retain chapter fraction on reflow/reopen, prefer selection offsets, fix one-based PDF jumps and finish thresholds. screens/reader/, widgets/reader/toc_sheet.
 - Done 2.3 ranked search, passage navigation, debounce, states, cap and ranking tests — providers/library_providers, screens/library/library_screen, data/database/book_dao, test/unit/search_ranking_test.
 - Done 2.4 batching, cancellation, sample and duplicate choices — data/services/import_service, screens/onboarding/onboarding_screen, assets/sample/welcome_to_textara.epub.
-- Partial 2.4 file states and safety, 2.5 cache cap and unused shimmer. Plan to drive job events, inspect actual archives and PDF versions, bound cache and remove shimmer. providers/import_providers, data/services/import_security_policy, pubspec.yaml.
+- Partial 2.4 file states and safety, 2.5 cache cap and motion gating on shimmer. Plan to drive job events, inspect actual archives and PDF versions, bound cache and gate the existing shimmer. providers/import_providers, data/services/import_security_policy, pubspec.yaml.
 - Done 2.5 lazy scaled covers and budgets — widgets/library/book_{grid,list}_tile, docs/release/performance.md.
 - Needs human 2.5 and exit measurements on mid-tier hardware with 500+ books and a large EPUB — docs/release/performance.md.
 

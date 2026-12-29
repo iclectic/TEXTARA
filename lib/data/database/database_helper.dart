@@ -11,7 +11,7 @@ class DatabaseHelper {
   static Database? _database;
 
   /// Current schema version written by [openDatabase].
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
 
   Future<Database> get database async {
     if (_database != null) return _database!;
@@ -140,6 +140,28 @@ class DatabaseHelper {
 
   @visibleForTesting
   Future<void> onUpgrade(Database db, int oldVersion, int newVersion) async {
+    // sqflite wraps the entire upgrade callback in a transaction.
+    if (oldVersion < 4 &&
+        newVersion >= 4 &&
+        (await db.query(
+          'sqlite_master',
+          where: "name='book_collections'",
+        )).isNotEmpty) {
+      final legacy = await db.query(
+        'books',
+        columns: ['id', 'collection_ids'],
+        where:
+            "collection_ids != '' AND NOT EXISTS (SELECT 1 FROM book_collections WHERE book_id=books.id)",
+      );
+      for (final row in legacy) {
+        for (final id in (row['collection_ids'] as String).split(',')) {
+          await db.rawInsert(
+            'INSERT OR IGNORE INTO book_collections SELECT ?, id FROM collections WHERE id=?',
+            [row['id'], id.trim()],
+          );
+        }
+      }
+    }
     if (oldVersion < 2) {
       await _createIdeaThreadTables(db);
     }
