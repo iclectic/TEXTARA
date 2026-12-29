@@ -1,12 +1,12 @@
 # Textara SQLite schema
 
 Database file: `textara.db` in the application documents directory  
-Current version: **3** (`DatabaseHelper` in `lib/data/database/database_helper.dart`)
+Current version: **4** (`DatabaseHelper` in `lib/data/database/database_helper.dart`)
 
 ## Tables
 
 ### `books`
-Primary library entity. Tags are still stored as a comma-joined string; collection membership also has a join table (`book_collections`). Prefer the join table for new collection work.
+Primary library entity. Tags are still stored as a comma-joined string; collection membership also has a join table (`book_collections`). Only the join table is read and written for membership.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -60,6 +60,7 @@ Added in schema version 3 for local reading-time stats.
 
 - **v1 → v2:** create Idea Thread tables (`_createIdeaThreadTables`).
 - **v2 → v3:** create `reading_sessions`.
+- **v3 → v4:** recover valid legacy CSV memberships only for books without any join links. Preserve the legacy column for compatibility. Backup collectionIds reflect the join table.
 - Fresh installs run `onCreate` at the latest version (must stay schema-equivalent to an upgraded DB).
 
 ## Backup JSON

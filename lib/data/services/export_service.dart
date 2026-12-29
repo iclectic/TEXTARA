@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:sqflite/sqflite.dart';
@@ -88,45 +90,108 @@ class ExportService {
       final file = File(filePath);
       final jsonString = await file.readAsString();
       final json = jsonDecode(jsonString) as Map<String, dynamic>;
+      if (json['books'] is! List || json['version'] is! String) return null;
       final backup = BackupData.fromJson(json);
 
       if (!backup.isValid) return null;
 
+      final docs = await getApplicationDocumentsDirectory();
+      Future<bool> safe(
+        String path,
+        String folder,
+        Set<String> extensions,
+      ) async {
+        final root = p.join(docs.path, folder);
+        return p.dirname(path) == root &&
+            p.normalize(path) == path &&
+            extensions.contains(p.extension(path).toLowerCase()) &&
+            !await Link(root).exists() &&
+            !await Link(path).exists();
+      }
+
+      final collections = backup.collections.map((c) => c.id).toSet();
+      if (collections.length != backup.collections.length ||
+          collections.any((id) => id.trim().isEmpty || id.contains(','))) {
+        return null;
+      }
+      for (final book in backup.books) {
+        if (!await safe(book.filePath, 'books', {'.${book.format.name}'}) ||
+            (book.coverPath != null &&
+                !await safe(book.coverPath!, 'covers', {
+                  '.jpg',
+                  '.jpeg',
+                  '.png',
+                })) ||
+            !collections.containsAll(book.collectionIds)) {
+          return null;
+        }
+      }
+
       final db = await DatabaseHelper().database;
       await db.transaction((txn) async {
-        for (final book in backup.books) {
-          await txn.insert(
-            'books',
-            _bookDao.toMapForTransaction(book),
-            conflictAlgorithm: ConflictAlgorithm.replace,
+        // REPLACE deletes parents and cascades to unrelated local data.
+        Future<void> merge(String table, Map<String, dynamic> row) async {
+          if (await txn.update(
+                table,
+                row,
+                where: 'id=?',
+                whereArgs: [row['id']],
+              ) ==
+              0) {
+            await txn.insert(table, row);
+          }
+        }
+
+        for (final collection in backup.collections) {
+          await merge(
+            'collections',
+            _collectionDao.toMapForTransaction(collection),
           );
         }
+        for (final book in backup.books) {
+          // Metadata backups contain no files. A newer local copy wins.
+          final row = _bookDao.toMapForTransaction(book);
+          final metadata = Map<String, dynamic>.of(row)
+            ..removeWhere(
+              (key, _) => const {
+                'file_path',
+                'cover_path',
+                'format',
+                'file_size_bytes',
+              }.contains(key),
+            );
+          if (await txn.update(
+                'books',
+                metadata,
+                where: 'id=?',
+                whereArgs: [book.id],
+              ) ==
+              0) {
+            await txn.insert('books', row);
+          }
+          for (final id in book.collectionIds) {
+            await txn.insert('book_collections', {
+              'book_id': book.id,
+              'collection_id': id,
+            }, conflictAlgorithm: ConflictAlgorithm.ignore);
+          }
+        }
         for (final highlight in backup.highlights) {
-          await txn.insert(
+          await merge(
             'highlights',
             _annotationDao.highlightToMapForTransaction(highlight),
-            conflictAlgorithm: ConflictAlgorithm.replace,
           );
         }
         for (final bookmark in backup.bookmarks) {
-          await txn.insert(
+          await merge(
             'bookmarks',
             _annotationDao.bookmarkToMapForTransaction(bookmark),
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        }
-        for (final collection in backup.collections) {
-          await txn.insert(
-            'collections',
-            _collectionDao.toMapForTransaction(collection),
-            conflictAlgorithm: ConflictAlgorithm.replace,
           );
         }
         for (final thread in backup.ideaThreads) {
-          await txn.insert(
+          await merge(
             'idea_threads',
             _ideaThreadDao.toMapForTransaction(thread),
-            conflictAlgorithm: ConflictAlgorithm.replace,
           );
         }
         for (final link in backup.threadHighlightLinks) {

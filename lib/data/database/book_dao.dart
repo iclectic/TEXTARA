@@ -31,7 +31,6 @@ class BookDao {
     'last_opened_at': book.lastOpenedAt?.toIso8601String(),
     'is_favourite': book.isFavourite ? 1 : 0,
     'tags': book.tags.join(','),
-    'collection_ids': book.collectionIds.join(','),
     'file_size_bytes': book.fileSizeBytes,
     'language': book.language,
     'publisher': book.publisher,
@@ -66,8 +65,8 @@ class BookDao {
     tags: (map['tags'] as String?)?.isNotEmpty == true
         ? (map['tags'] as String).split(',')
         : [],
-    collectionIds: (map['collection_ids'] as String?)?.isNotEmpty == true
-        ? (map['collection_ids'] as String).split(',')
+    collectionIds: (map['membership'] as String?)?.isNotEmpty == true
+        ? (map['membership'] as String).split(',')
         : [],
     fileSizeBytes: map['file_size_bytes'] as int? ?? 0,
     language: map['language'] as String?,
@@ -77,7 +76,9 @@ class BookDao {
 
   Future<List<Book>> getAllBooks() async {
     final db = await _db;
-    final maps = await db.query('books', orderBy: 'date_added DESC');
+    final maps = await db.rawQuery('''SELECT books.*,
+    (SELECT GROUP_CONCAT(collection_id) FROM book_collections WHERE book_id=books.id) AS membership
+    FROM books ORDER BY date_added DESC''');
     return maps.map(_mapToBook).toList();
   }
 
