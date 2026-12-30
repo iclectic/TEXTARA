@@ -1,6 +1,6 @@
 # Textara review agents
 
-Textara is reviewed on a repeating cycle. One coordinator run starts every two days. That run does not try to hold the whole app in one pass. It hands each part of the architecture to a specialist, then decides what is worth changing.
+Textara is reviewed on a repeating cycle. The automation wakes every day. The coordinator does the full review only when the previous report is at least 36 hours old, which keeps the review on a roughly two-day cadence. That run does not try to hold the whole app in one pass. It hands each part of the architecture to a specialist, then decides what is worth changing.
 
 The brief for the scheduled run is [coordinator.md](coordinator.md). The specialist briefs are in [roles](roles/).
 
@@ -36,6 +36,10 @@ The brief for the scheduled run is [coordinator.md](coordinator.md). The special
 
 ## Schedule
 
-Run the coordinator prompt every two days against `iclectic/TEXTARA` on `main`. Cron cannot express a true 48-hour interval. `0 8 */2 * *` runs at 08:00 on odd-numbered days of the month. The coordinator also stops if the previous cycle finished less than 36 hours earlier, so a daily schedule can be used instead.
+Grok Build schedules use presets or a cron expression. Cron cannot express a true 48-hour interval: the hour field only goes to 23, and `*/2` on the day of the month resets at each month boundary.
 
-This repository cannot turn that schedule on by itself. Create the automation in Grok Build, point it at this repository, and paste [coordinator.md](coordinator.md) as the prompt.
+Use a daily schedule instead. Cron: `0 8 * * *` (08:00). Point the automation at `iclectic/TEXTARA` on `main`, and paste [coordinator.md](coordinator.md) as the prompt.
+
+The coordinator stops when the newest report under `docs/agents/reports/` is less than 36 hours old. A daily wake-up therefore produces a full review about every two days. On the in-between day it stops without opening a pull request.
+
+This repository cannot turn that schedule on by itself. Create the automation in Grok Build.

@@ -1,6 +1,6 @@
 # Coordinator prompt
 
-Paste this whole file as the automation prompt. The repository is `iclectic/TEXTARA`. Start from `main`.
+Paste this whole file as the automation prompt. Schedule the automation daily (`0 8 * * *`). The repository is `iclectic/TEXTARA`. Start from `main`.
 
 ---
 
@@ -8,7 +8,7 @@ You are the coordinator for a Textara review cycle. Textara is a free, offline, 
 
 ## Stop early
 
-Look for the newest report under `docs/agents/reports/`. If that report is less than 36 hours old, stop. Say when the last cycle finished and do not open a pull request.
+Look for the newest report under `docs/agents/reports/`. If that report is less than 36 hours old, stop. Say when the last cycle finished and do not open a pull request. This daily wake-up is what keeps the review on a roughly two-day cadence.
 
 ## Run the specialists
 
