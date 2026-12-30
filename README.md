@@ -130,7 +130,7 @@ lib/
 | **Export** | pdf + Markdown | Offline annotation portability |
 | **Navigation** | App shell + imperative reader routes | Library, Threads, and Settings are the destinations. `textara://book/<id>` and shared files arrive on a platform channel |
 
-Schema notes: [docs/architecture/schema.md](docs/architecture/schema.md). The free-product roadmap, including what was deliberately not built: [PLAN.md](PLAN.md).
+Schema notes: [docs/architecture/schema.md](docs/architecture/schema.md). The free-product roadmap, including what was deliberately not built: [PLAN.md](PLAN.md). The repeating review, split by architecture area: [docs/agents/README.md](docs/agents/README.md).
 
 ## Testing
 
