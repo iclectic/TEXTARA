@@ -12,13 +12,12 @@ void main() {
       expect(location.positionLabel, 'Chapter 3 of 10');
     });
 
-    test('positionLabel uses Page for PDF', () {
-      const location = ReaderLocation(
-        pageIndex: 0,
-        totalPages: 40,
-        isEpub: false,
-      );
-      expect(location.positionLabel, 'Page 1 of 40');
+    test('positionLabel uses the 1-based PDF page number', () {
+      const first = ReaderLocation(pageIndex: 1, totalPages: 40, isEpub: false);
+      expect(first.positionLabel, 'Page 1 of 40');
+
+      const later = ReaderLocation(pageIndex: 5, totalPages: 40, isEpub: false);
+      expect(later.positionLabel, 'Page 5 of 40');
     });
 
     test('progress clamps using pageIndex / totalPages', () {

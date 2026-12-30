@@ -7,6 +7,7 @@ import 'package:textara/core/constants/enums.dart';
 import 'package:textara/domain/entities/book.dart';
 import 'package:textara/domain/entities/collection.dart';
 import 'package:textara/domain/entities/search_result.dart';
+import 'package:textara/data/services/file_storage_service.dart';
 import 'package:textara/domain/repositories/library_repository.dart';
 import 'package:textara/presentation/providers/database_providers.dart';
 
@@ -122,7 +123,12 @@ class BooksNotifier extends StateNotifier<AsyncValue<List<Book>>> {
   }
 
   Future<void> deleteBook(String bookId) async {
+    final book = await _repository.getBookById(bookId);
     await _repository.deleteBook(bookId);
+    if (book != null) {
+      await FileStorageService().deleteBookFile(book.filePath);
+      await FileStorageService().deleteCoverFile(book.coverPath);
+    }
     await loadBooks();
   }
 

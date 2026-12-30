@@ -161,8 +161,11 @@ class _AnnotationsSheetState extends ConsumerState<AnnotationsSheet>
   Future<void> _deleteHighlightWithUndo(Highlight highlight) async {
     HapticFeedback.lightImpact();
     final dao = ref.read(annotationDaoProvider);
+    final threadDao = ref.read(ideaThreadDaoProvider);
+    final links = await threadDao.getLinksForHighlight(highlight.id);
     await dao.deleteHighlight(highlight.id);
     ref.invalidate(bookHighlightsProvider(widget.bookId));
+    ref.invalidate(ideaThreadsProvider);
     if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -172,7 +175,14 @@ class _AnnotationsSheetState extends ConsumerState<AnnotationsSheet>
           label: 'Undo',
           onPressed: () async {
             await dao.insertHighlight(highlight);
+            for (final link in links) {
+              await threadDao.insertHighlightLink(link);
+            }
             ref.invalidate(bookHighlightsProvider(widget.bookId));
+            ref.invalidate(ideaThreadsProvider);
+            for (final link in links) {
+              ref.invalidate(threadEvidenceProvider(link.threadId));
+            }
           },
         ),
       ),
