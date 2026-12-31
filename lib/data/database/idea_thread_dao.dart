@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:textara/core/constants/enums.dart';
+import 'package:textara/data/database/annotation_dao.dart';
 import 'package:textara/data/database/database_helper.dart';
 import 'package:textara/domain/entities/annotation.dart';
 import 'package:textara/domain/entities/idea_thread.dart';
@@ -108,6 +109,30 @@ class IdeaThreadDao {
     await db.delete('idea_threads', where: 'id = ?', whereArgs: [id]);
   }
 
+  /// A new highlight and its optional thread evidence must commit together.
+  Future<void> captureHighlight(
+    Highlight highlight, {
+    IdeaThread? newThread,
+    String? threadId,
+    String? reflection,
+  }) async {
+    final db = await _db;
+    final row = AnnotationDao(
+      _dbHelper,
+    ).highlightToMapForTransaction(highlight);
+    await db.transaction((txn) async {
+      // REPLACE would cascade into existing evidence on an ID collision.
+      await txn.insert('highlights', row);
+      if (newThread != null) {
+        await txn.insert('idea_threads', _threadToMap(newThread));
+      }
+      final target = newThread?.id ?? threadId;
+      if (target != null) {
+        await _appendEvidence(txn, target, highlight.id, reflection);
+      }
+    });
+  }
+
   /// Returns `true` when a new link was inserted, `false` if already linked.
   Future<bool> addHighlightToThread({
     required String threadId,
@@ -115,37 +140,47 @@ class IdeaThreadDao {
     String? reflection,
   }) async {
     final db = await _db;
-    final now = DateTime.now().toIso8601String();
-    final existing = await db.query(
-      'thread_highlights',
-      where: 'thread_id = ? AND highlight_id = ?',
-      whereArgs: [threadId, highlightId],
-      limit: 1,
-    );
-    if (existing.isNotEmpty) return false;
+    return db.transaction((txn) async {
+      final existing = await txn.query(
+        'thread_highlights',
+        where: 'thread_id = ? AND highlight_id = ?',
+        whereArgs: [threadId, highlightId],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) return false;
+      await _appendEvidence(txn, threadId, highlightId, reflection);
+      return true;
+    });
+  }
 
+  Future<void> _appendEvidence(
+    Transaction txn,
+    String threadId,
+    String highlightId,
+    String? reflection,
+  ) async {
+    final now = DateTime.now().toIso8601String();
     final maxOrder =
         Sqflite.firstIntValue(
-          await db.rawQuery(
+          await txn.rawQuery(
             'SELECT MAX(sort_order) FROM thread_highlights WHERE thread_id = ?',
             [threadId],
           ),
         ) ??
         -1;
-    await db.insert('thread_highlights', {
+    await txn.insert('thread_highlights', {
       'thread_id': threadId,
       'highlight_id': highlightId,
       'reflection': reflection,
       'sort_order': maxOrder + 1,
       'added_at': now,
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
-    await db.update(
+    });
+    await txn.update(
       'idea_threads',
       {'updated_at': now},
       where: 'id = ?',
       whereArgs: [threadId],
     );
-    return true;
   }
 
   Future<void> reorderEvidence({
@@ -176,17 +211,19 @@ class IdeaThreadDao {
     required String highlightId,
   }) async {
     final db = await _db;
-    await db.delete(
-      'thread_highlights',
-      where: 'thread_id = ? AND highlight_id = ?',
-      whereArgs: [threadId, highlightId],
-    );
-    await db.update(
-      'idea_threads',
-      {'updated_at': DateTime.now().toIso8601String()},
-      where: 'id = ?',
-      whereArgs: [threadId],
-    );
+    await db.transaction((txn) async {
+      await txn.delete(
+        'thread_highlights',
+        where: 'thread_id = ? AND highlight_id = ?',
+        whereArgs: [threadId, highlightId],
+      );
+      await txn.update(
+        'idea_threads',
+        {'updated_at': DateTime.now().toIso8601String()},
+        where: 'id = ?',
+        whereArgs: [threadId],
+      );
+    });
   }
 
   Future<void> updateEvidenceReflection({
