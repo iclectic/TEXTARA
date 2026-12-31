@@ -1,51 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:textara/core/constants/enums.dart';
-import 'package:textara/domain/entities/idea_thread.dart';
+import 'package:textara/core/errors/app_failure.dart';
+import 'package:textara/domain/entities/annotation.dart';
 import 'package:textara/presentation/providers/app_providers.dart';
 
-class AnnotationEditorResult {
-  final HighlightColour colour;
-  final String? note;
-  final String? threadId;
-  final String? threadReflection;
-  final bool createNewThread;
-  final String? newThreadTitle;
+/// Null indicates dismissal. A saved highlight can have no thread.
+typedef SavedHighlight = ({String? threadId});
 
-  const AnnotationEditorResult({
-    required this.colour,
-    this.note,
-    this.threadId,
-    this.threadReflection,
-    this.createNewThread = false,
-    this.newThreadTitle,
-  });
-}
-
-/// Colour / note / optional Idea Thread picker shown when creating a highlight.
-Future<AnnotationEditorResult?> showAnnotationEditorSheet({
+Future<SavedHighlight?> showAnnotationEditorSheet({
   required BuildContext context,
-  required String selectedText,
-  HighlightColour initialColour = HighlightColour.yellow,
+  required Highlight highlight,
 }) {
-  return showModalBottomSheet<AnnotationEditorResult>(
+  return showModalBottomSheet<SavedHighlight>(
     context: context,
     isScrollControlled: true,
-    builder: (context) => _AnnotationEditorSheet(
-      selectedText: selectedText,
-      initialColour: initialColour,
-    ),
+    builder: (context) => _AnnotationEditorSheet(highlight: highlight),
   );
 }
 
 class _AnnotationEditorSheet extends ConsumerStatefulWidget {
-  final String selectedText;
-  final HighlightColour initialColour;
+  final Highlight highlight;
 
-  const _AnnotationEditorSheet({
-    required this.selectedText,
-    required this.initialColour,
-  });
+  const _AnnotationEditorSheet({required this.highlight});
 
   @override
   ConsumerState<_AnnotationEditorSheet> createState() =>
@@ -60,19 +37,13 @@ class _AnnotationEditorSheetState
   final _newThreadTitleController = TextEditingController();
   String? _threadId;
   bool _createNewThread = false;
-  List<IdeaThread> _threads = const [];
+  bool _saving = false;
+  String? _saveError;
 
   @override
   void initState() {
     super.initState();
-    _colour = widget.initialColour;
-    _loadThreads();
-  }
-
-  Future<void> _loadThreads() async {
-    final threads = await ref.read(ideaThreadDaoProvider).getAllThreads();
-    if (!mounted) return;
-    setState(() => _threads = threads);
+    _colour = widget.highlight.colour;
   }
 
   @override
@@ -81,6 +52,44 @@ class _AnnotationEditorSheetState
     _reflectionController.dispose();
     _newThreadTitleController.dispose();
     super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+    final note = _noteController.text.trim();
+    final reflection = _reflectionController.text.trim();
+    final title = _newThreadTitleController.text.trim();
+    try {
+      final threadId = await ref
+          .read(highlightCommandsProvider)
+          .save(
+            widget.highlight.copyWith(
+              colour: _colour,
+              note: note.isEmpty ? null : note,
+            ),
+            threadId: _threadId,
+            newThreadTitle: _createNewThread
+                ? (title.isEmpty ? 'Idea from highlight' : title)
+                : null,
+            reflection: reflection.isEmpty ? null : reflection,
+          );
+      if (!mounted) return;
+      final route = ModalRoute.of(context)!;
+      if (route.isCurrent) {
+        Navigator.of(context).pop((threadId: threadId));
+      } else if (route.isActive) {
+        // Another route may have opened while SQLite was writing.
+        Navigator.of(context).removeRoute(route, (threadId: threadId));
+      }
+    } on PersistenceFailure catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _saveError = error.message;
+      });
+    }
   }
 
   Color _swatch(HighlightColour colour) {
@@ -106,7 +115,17 @@ class _AnnotationEditorSheetState
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_saving,
+      child: AbsorbPointer(absorbing: _saving, child: _buildForm(context)),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final theme = Theme.of(context);
+    final threads = ref.watch(ideaThreadsProvider);
+    final choices = threads.valueOrNull ?? const [];
+
     final bottom = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
@@ -145,7 +164,7 @@ class _AnnotationEditorSheetState
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '"${widget.selectedText}"',
+                  '"${widget.highlight.selectedText}"',
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -207,9 +226,17 @@ class _AnnotationEditorSheetState
                     border: OutlineInputBorder(),
                   ),
                 )
-              else if (_threads.isNotEmpty)
+              else if (threads.hasError)
+                TextButton(
+                  onPressed: () => ref.invalidate(ideaThreadsProvider),
+                  child: const Text('Could not load threads. Retry loading'),
+                )
+              else if (threads.isLoading)
+                const LinearProgressIndicator()
+              else if (choices.isNotEmpty || _threadId != null)
                 DropdownButtonFormField<String?>(
                   initialValue: _threadId,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Add to Idea Thread',
                     border: OutlineInputBorder(),
@@ -219,10 +246,17 @@ class _AnnotationEditorSheetState
                       value: null,
                       child: Text('None'),
                     ),
-                    ..._threads.map(
+                    if (_threadId != null &&
+                        !choices.any((t) => t.id == _threadId))
+                      DropdownMenuItem<String?>(
+                        value: _threadId,
+                        enabled: false,
+                        child: const Text('Thread unavailable'),
+                      ),
+                    ...choices.map(
                       (t) => DropdownMenuItem<String?>(
                         value: t.id,
-                        child: Text(t.title),
+                        child: Text(t.title, overflow: TextOverflow.ellipsis),
                       ),
                     ),
                   ],
@@ -240,23 +274,23 @@ class _AnnotationEditorSheetState
                 ),
               ],
               const SizedBox(height: 20),
+              if (_saveError != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _saveError!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
               FilledButton(
-                onPressed: () {
-                  final note = _noteController.text.trim();
-                  final reflection = _reflectionController.text.trim();
-                  final newTitle = _newThreadTitleController.text.trim();
-                  Navigator.of(context).pop(
-                    AnnotationEditorResult(
-                      colour: _colour,
-                      note: note.isEmpty ? null : note,
-                      threadId: _createNewThread ? null : _threadId,
-                      threadReflection: reflection.isEmpty ? null : reflection,
-                      createNewThread: _createNewThread,
-                      newThreadTitle: newTitle.isEmpty ? null : newTitle,
-                    ),
-                  );
-                },
-                child: const Text('Save'),
+                onPressed: _saving ? null : _save,
+                child: Text(
+                  _saving
+                      ? 'Saving…'
+                      : _saveError == null
+                      ? 'Save'
+                      : 'Retry',
+                ),
               ),
             ],
           ),

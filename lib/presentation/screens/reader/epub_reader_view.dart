@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:textara/core/constants/enums.dart';
+import 'package:textara/core/errors/app_failure.dart';
 import 'package:textara/data/services/epub_chapter_cache.dart';
 import 'package:textara/domain/entities/annotation.dart';
 import 'package:textara/domain/entities/book.dart';
-import 'package:textara/domain/entities/idea_thread.dart';
 import 'package:textara/domain/entities/reader_settings.dart';
 import 'package:textara/presentation/providers/app_providers.dart';
 import 'package:textara/presentation/screens/reader/epub_reader_controller.dart';
@@ -208,94 +208,52 @@ class _EpubReaderViewState extends ConsumerState<EpubReaderView> {
     final trimmedText = selectedText.trim();
     if (trimmedText.isEmpty) return;
 
-    final draft = await showAnnotationEditorSheet(
-      context: context,
-      selectedText: trimmedText,
-    );
-    if (draft == null || !mounted) return;
-
     final now = DateTime.now();
     final highlight = Highlight(
       id: now.microsecondsSinceEpoch.toString(),
       bookId: widget.book.id,
       chapterId: chapter.id,
       selectedText: trimmedText,
-      colour: draft.colour,
-      note: draft.note,
       startOffset: startOffset,
       endOffset: endOffset,
       createdAt: now,
       updatedAt: now,
     );
 
-    try {
-      await ref.read(annotationDaoProvider).insertHighlight(highlight);
-      var threadMessage = '';
-      var threadId = draft.threadId;
-      if (draft.createNewThread) {
-        final thread = IdeaThread(
-          id: '${now.microsecondsSinceEpoch}_thread',
-          title: draft.newThreadTitle?.trim().isNotEmpty == true
-              ? draft.newThreadTitle!.trim()
-              : 'Idea from highlight',
-          createdAt: now,
-          updatedAt: now,
-        );
-        await ref.read(ideaThreadDaoProvider).insertThread(thread);
-        threadId = thread.id;
-      }
-      if (threadId != null) {
-        final inserted = await ref
-            .read(ideaThreadDaoProvider)
-            .addHighlightToThread(
-              threadId: threadId,
-              highlightId: highlight.id,
-              reflection: draft.threadReflection,
-            );
-        ref.invalidate(ideaThreadsProvider);
-        threadMessage = inserted
-            ? ' · added to thread'
-            : ' · already in thread';
-      }
-      ref.invalidate(bookHighlightsProvider(widget.book.id));
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Highlight saved$threadMessage'),
-          duration: const Duration(seconds: 2),
-          action: threadId == null
-              ? null
-              : SnackBarAction(
-                  label: 'Undo',
-                  onPressed: () async {
-                    await ref
-                        .read(ideaThreadDaoProvider)
-                        .removeHighlightFromThread(
-                          threadId: threadId!,
-                          highlightId: highlight.id,
-                        );
-                    ref.invalidate(ideaThreadsProvider);
-                  },
-                ),
+    final saved = await showAnnotationEditorSheet(
+      context: context,
+      highlight: highlight,
+    );
+    if (saved == null || !mounted) return;
+
+    final threadId = saved.threadId;
+    final messenger = ScaffoldMessenger.of(context);
+    final commands = ref.read(highlightCommandsProvider);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          threadId == null
+              ? 'Highlight saved'
+              : 'Highlight saved · added to thread',
         ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Could not save highlight'),
-          action: SnackBarAction(
-            label: 'Retry',
-            onPressed: () => _createHighlight(
-              selectedText: selectedText,
-              chapter: chapter,
-              startOffset: startOffset,
-              endOffset: endOffset,
-            ),
-          ),
-        ),
-      );
-    }
+        action: threadId == null
+            ? null
+            : SnackBarAction(
+                label: 'Undo',
+                onPressed: () async {
+                  try {
+                    await commands.unlink(threadId, highlight.id);
+                  } on PersistenceFailure catch (error) {
+                    if (messenger.mounted) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(error.message)),
+                      );
+                    }
+                  }
+                },
+              ),
+      ),
+    );
   }
 
   @override
