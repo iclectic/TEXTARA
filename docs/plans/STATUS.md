@@ -1,16 +1,17 @@
 # PLAN.md verification
 
-Baseline 7892d96. Rows follow the task order in the root plan. Done refers to implementation or the named test, not device certification. Paths below omit lib/presentation/ for providers, screens and widgets, lib/ for core, data and domain, and .dart for Dart files. Grouped gaps share one implementation and check cycle per milestone. The four decisions in the implementation status are unchanged.
+Initial audit 7892d96. Rechecked against 4157634 on 2026-12-31. Rows follow the task order in the root plan. Done refers to implementation or the named test, not device certification. Paths below omit lib/presentation/ for providers, screens and widgets, lib/ for core, data and domain, and .dart for Dart files. Grouped gaps share one implementation and check cycle per milestone. The four decisions in the implementation status are unchanged.
 
 ## 1 · Reliability
 
 - Done 1.1 split, DAO access, contracts and characterization — providers/{database,library,reader,settings,threads,import}_providers, domain/repositories/, data/repositories/, test/unit/library_repository_test.
 - Done 1.2 parity, membership and transactional merge restore — test/unit/database/integrity_test, data/database/database_helper and data/services/export_service. Existing local files take priority. Backups reference local paths and cannot transfer files between devices.
-- Partial 1.1 commands, 1.3 failure handling, 1.4 lint and exit integrity. Plan to move import and capture operations behind commands, map failures, commit book/index together. data/database/{book_dao,database_helper}, data/services/{import_service,export_service}, analysis_options.yaml.
+- Done 1.1 and 1.3 for EPUB capture — providers/threads_providers exposes save and unlink, maps persistence errors and refreshes evidence, highlights and counts. data/database/idea_thread_dao commits related writes together. See test/unit/database/highlight_capture_test and test/widget/annotation_editor_test.
+- Partial 1.1 import commands, 1.3 other failure paths, 1.4 lint and exit integrity. Remaining work includes a job command, transactional book and index writes, and reporting failed imports — providers/import_providers, data/services/import_service, analysis_options.yaml.
 - Done 1.2 schema, transactional upgrade callbacks, single-source tags and retained search design — docs/architecture/schema.md, data/database/database_helper.
 - Done 1.3 hooks and missing-file views — main.dart, core/errors/local_error_log, screens/reader/{epub,pdf}_reader_view.
 - Done 1.4 workflow, startup test and local equivalent — .github/workflows/flutter-ci.yml, test/widget_test, tool/check.sh, README.md.
-- Partial exit automation pending per-commit hosted verification — .github/workflows/flutter-ci.yml.
+- Done 1.4 hosted gate for the baseline — .github/workflows/flutter-ci.yml, [PR #22](https://github.com/iclectic/TEXTARA/actions/runs/52510438222) and [main](https://github.com/iclectic/TEXTARA/actions/runs/52510866110). Verify each new commit separately.
 
 ## 2 · Daily reading
 
@@ -33,7 +34,7 @@ Baseline 7892d96. Rows follow the task order in the root plan. Done refers to im
 
 ## 4 · Threads
 
-- Done 4.1 existing/new capture with reflection, duplicate PK, undo and retry — widgets/reader/annotation_editor_sheet, screens/reader/epub_reader_view, data/database/idea_thread_dao.
+- Done 4.1 existing/new capture with reflection, duplicate PK, link undo and retry with the draft intact — widgets/reader/annotation_editor_sheet, screens/reader/epub_reader_view, data/database/idea_thread_dao, test/widget/annotation_editor_test. Undo here removes only the thread link. Highlight deletion undo is tracked under 2.2.
 - Done 4.2 reorder, reflection, book filter, preview, source links and teaching states — screens/threads/idea_threads_screen.
 - Done 4.3 recurring terms, evidence prompts, explanation, dismissal, global control and local-only computation — domain/services/thread_insights, test/unit/thread_insights_test, screens/settings/settings_screen.
 - Partial 4.2–4.3 and exit. Plan to add book-tag filtering, avoid filtered reorder collisions, use unlinked notes and require opt-in. screens/threads/idea_threads_screen, providers/settings_providers. Loop test under 7.
@@ -67,5 +68,6 @@ Baseline 7892d96. Rows follow the task order in the root plan. Done refers to im
 - Done 8.2 IDs, permissions, document types, display name, encryption key and macOS scaffold — android/app/{build.gradle.kts,src/main/AndroidManifest.xml}, ios/Runner/Info.plist, macos/Runner/. Signing correction under 6.
 - Done 8.3 free draft, roadmap, checklists and 1.0.0+1 — README.md, docs/release/{store-readiness,privacy-and-data}.md, pubspec.yaml.
 - Done 8.4 airplane checklist — docs/release/airplane-mode.md.
-- Partial 8.4 local gates. Plan to run tool/check.sh and reconcile accessibility and privacy claims with verified behavior.
+- Done 8.4 baseline local gates on 4157634 — tool/check.sh passed analysis, 137 tests and integration_test/knowledge_loop_smoke_test.
+- Partial 8.4 accessibility and privacy verification — see 6 and 7. The integration smoke covers entities only.
 - Needs human 8.3–8.4 screenshots, preview, listings, questionnaire confirmation against shipping binaries, signed AAB and iOS archive — docs/release/{screenshots/README,store-readiness,release-signing}.md.
