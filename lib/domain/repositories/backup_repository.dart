@@ -7,5 +7,5 @@ abstract class BackupRepository {
 
   /// Restores a backup transactionally. Returns null when validation fails
   /// or the transaction rolls back.
-  Future<BackupData?> importBackup(String filePath);
+  Future<BackupData?> importBackup(String filePath, {String? passphrase});
 }

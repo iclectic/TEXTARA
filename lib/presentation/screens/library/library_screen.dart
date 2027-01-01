@@ -62,6 +62,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       _paneChapterId = null;
     });
     ref.read(libraryReaderPaneOpenProvider.notifier).state = false;
+    unawaited(ref.read(booksProvider.notifier).loadBooks());
   }
 
   Future<void> _importBooks() async {
@@ -182,10 +183,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       unawaited(HapticFeedback.lightImpact());
     }
     await ref.read(libraryRepositoryProvider).updateLastOpened(book.id);
+    final fresh =
+        await ref.read(libraryRepositoryProvider).getBookById(book.id) ?? book;
     if (!mounted) return;
     if (isTextaraTablet(MediaQuery.sizeOf(context))) {
       setState(() {
-        _paneBook = book;
+        _paneBook = fresh;
         _paneChapterId = chapterId;
       });
       ref.read(libraryReaderPaneOpenProvider.notifier).state = true;
@@ -193,9 +196,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     }
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ReaderScreen(book: book, initialChapterId: chapterId),
+        builder: (_) => ReaderScreen(book: fresh, initialChapterId: chapterId),
       ),
     );
+    if (!mounted) return;
+    await ref.read(booksProvider.notifier).loadBooks();
   }
 
   void _toggleSearch() {
@@ -362,7 +367,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 : isSearching
                 ? _buildSearchBody(theme)
                 : books.isEmpty
-                ? LibraryEmptyState(onImport: _importBooks)
+                ? ((booksState.valueOrNull?.isEmpty ?? true)
+                      ? LibraryEmptyState(onImport: _importBooks)
+                      : const _FilteredEmptyState())
                 : _buildBooksList(books, viewMode),
           ),
         ],
@@ -764,6 +771,18 @@ class _SearchResultTile extends StatelessWidget {
         ],
       ),
       onTap: onTap,
+    );
+  }
+}
+
+class _FilteredEmptyState extends StatelessWidget {
+  const _FilteredEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppEmptyView(
+      title: 'No books match these filters',
+      message: 'Clear a filter to see the rest of your library.',
     );
   }
 }

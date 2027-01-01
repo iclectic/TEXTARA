@@ -12,6 +12,7 @@ import 'package:textara/data/database/book_dao.dart';
 import 'package:textara/data/database/collection_dao.dart';
 import 'package:textara/data/database/database_helper.dart';
 import 'package:textara/data/database/idea_thread_dao.dart';
+import 'package:textara/data/services/encrypted_backup.dart';
 import 'package:textara/data/services/file_storage_service.dart';
 import 'package:textara/data/services/import_security_policy.dart';
 import 'package:textara/domain/entities/backup_data.dart';
@@ -82,13 +83,22 @@ class ExportService {
   /// Restores a backup in a single SQLite transaction (all-or-nothing).
   ///
   /// Returns `null` when validation fails or the transaction rolls back.
-  Future<BackupData?> importBackup(String filePath) async {
+  Future<BackupData?> importBackup(
+    String filePath, {
+    String? passphrase,
+  }) async {
     try {
       final validation = await _securityPolicy.validateBackupFile(filePath);
       if (!validation.isValid) return null;
 
       final file = File(filePath);
-      final jsonString = await file.readAsString();
+      var jsonString = await file.readAsString();
+      final decoded = jsonDecode(jsonString);
+      if (decoded is Map<String, dynamic> &&
+          decoded['magic'] == EncryptedBackup.magic) {
+        if (passphrase == null || passphrase.trim().length < 8) return null;
+        jsonString = EncryptedBackup.open(jsonString, passphrase);
+      }
       final json = jsonDecode(jsonString) as Map<String, dynamic>;
       if (json['books'] is! List || json['version'] is! String) return null;
       final backup = BackupData.fromJson(json);
