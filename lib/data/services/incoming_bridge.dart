@@ -34,9 +34,8 @@ class IncomingBridge {
         _again = false;
         final raw = await _channel.invokeMethod<dynamic>('takePending');
         final requests = IncomingPayload.parse(raw);
-        if (requests.isEmpty) break;
         final handler = onRequests;
-        if (handler != null) {
+        if (requests.isNotEmpty && handler != null) {
           await handler(requests);
         }
         if (!_again) break;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:textara/core/constants/app_constants.dart';
@@ -71,5 +73,30 @@ void main() {
     bridge.dispose();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+  test('a second drain survives an empty in-flight reply', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel(AppConstants.incomingChannel);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final first = Completer<List<Object>>();
+    var calls = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (++calls == 1) return first.future;
+      return [
+        {'type': 'file', 'value': '/tmp/later.pdf'},
+      ];
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final bridge = IncomingBridge(channel: channel);
+    addTearDown(bridge.dispose);
+    final seen = <String>[];
+    bridge.onRequests = (requests) async => seen.add(requests.single.value);
+    final started = bridge.start();
+    await bridge.drain();
+    first.complete([]);
+    await started;
+    expect(calls, 2);
+    expect(seen, ['/tmp/later.pdf']);
   });
 }
