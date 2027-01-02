@@ -34,7 +34,7 @@ void main() {
         collections: const [],
       );
       when(
-        () => export.importBackup('/tmp/b.json'),
+        () => export.importBackup('/tmp/b.json', passphrase: null),
       ).thenAnswer((_) async => backup);
       final repo = SqliteBackupRepository(export);
       expect(await repo.importBackup('/tmp/b.json'), backup);

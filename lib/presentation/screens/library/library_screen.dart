@@ -182,10 +182,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       unawaited(HapticFeedback.lightImpact());
     }
     await ref.read(libraryRepositoryProvider).updateLastOpened(book.id);
+    final fresh =
+        await ref.read(libraryRepositoryProvider).getBookById(book.id) ?? book;
     if (!mounted) return;
     if (isTextaraTablet(MediaQuery.sizeOf(context))) {
       setState(() {
-        _paneBook = book;
+        _paneBook = fresh;
         _paneChapterId = chapterId;
       });
       ref.read(libraryReaderPaneOpenProvider.notifier).state = true;
@@ -193,9 +195,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     }
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ReaderScreen(book: book, initialChapterId: chapterId),
+        builder: (_) => ReaderScreen(book: fresh, initialChapterId: chapterId),
       ),
     );
+    if (!mounted) return;
+    await ref.read(booksProvider.notifier).loadBooks();
   }
 
   void _toggleSearch() {
@@ -221,6 +225,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final books = ref.watch(filteredBooksProvider);
     final viewMode = ref.watch(libraryViewModeProvider);
     final booksState = ref.watch(booksProvider);
+    final shelfBooks = booksState.valueOrNull ?? const <Book>[];
     final searchQuery = ref.watch(librarySearchQueryProvider).trim();
     final isSearching = _isSearching && searchQuery.isNotEmpty;
     final isLoading = booksState is AsyncLoading;
@@ -361,14 +366,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   )
                 : isSearching
                 ? _buildSearchBody(theme)
-                : books.isEmpty
+                : shelfBooks.isEmpty
                 ? LibraryEmptyState(onImport: _importBooks)
+                : books.isEmpty
+                ? const _FilteredEmptyState()
                 : _buildBooksList(books, viewMode),
           ),
         ],
       ),
       floatingActionButton:
-          (!isSearching && books.isNotEmpty && !importProgress.isImporting)
+          (!isSearching && shelfBooks.isNotEmpty && !importProgress.isImporting)
           ? FloatingActionButton.extended(
               onPressed: _importBooks,
               icon: const Icon(Icons.add_rounded),
@@ -764,6 +771,25 @@ class _SearchResultTile extends StatelessWidget {
         ],
       ),
       onTap: onTap,
+    );
+  }
+}
+
+class _FilteredEmptyState extends StatelessWidget {
+  const _FilteredEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Text(
+          'No books match these filters.',
+          style: theme.textTheme.titleMedium,
+          textAlign: TextAlign.center,
+        ),
+      ),
     );
   }
 }

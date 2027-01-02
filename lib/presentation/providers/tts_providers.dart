@@ -40,8 +40,14 @@ class TtsNotifier extends StateNotifier<TtsUiState> {
 
   Future<void> speak(String text) async {
     if (!_ready) await _init();
-    await _controller.speak(text);
     state = state.copyWith(state: TtsState.playing);
+    try {
+      await _controller.speak(text);
+    } finally {
+      if (state.state == TtsState.playing) {
+        state = state.copyWith(state: TtsState.stopped);
+      }
+    }
   }
 
   Future<void> pause() async {

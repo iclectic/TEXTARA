@@ -363,19 +363,33 @@ class _IdeaThreadDetailScreenState
   }
 
   Future<void> _reorder(
-    List<ThreadEvidence> evidence,
+    List<ThreadEvidence> allEvidence,
+    List<ThreadEvidence> visible,
     int oldIndex,
     int newIndex,
   ) async {
     if (newIndex > oldIndex) newIndex -= 1;
-    final items = [...evidence];
+    final items = [...visible];
     final moved = items.removeAt(oldIndex);
     items.insert(newIndex, moved);
+
+    final visibleIds = visible.map((e) => e.highlight.id).toSet();
+    final reorderedVisible = items.map((e) => e.highlight.id).iterator;
+    final highlightIdsInOrder = <String>[];
+    for (final item in allEvidence) {
+      if (visibleIds.contains(item.highlight.id)) {
+        reorderedVisible.moveNext();
+        highlightIdsInOrder.add(reorderedVisible.current);
+      } else {
+        highlightIdsInOrder.add(item.highlight.id);
+      }
+    }
+
     await ref
         .read(ideaThreadDaoProvider)
         .reorderEvidence(
           threadId: _thread.id,
-          highlightIdsInOrder: items.map((e) => e.highlight.id).toList(),
+          highlightIdsInOrder: highlightIdsInOrder,
         );
     ref.invalidate(threadEvidenceProvider(_thread.id));
   }
@@ -553,7 +567,7 @@ class _IdeaThreadDetailScreenState
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: evidence.length,
                   onReorder: (oldIndex, newIndex) =>
-                      _reorder(evidence, oldIndex, newIndex),
+                      _reorder(allEvidence, evidence, oldIndex, newIndex),
                   itemBuilder: (context, index) {
                     final item = evidence[index];
                     return _EvidenceCard(

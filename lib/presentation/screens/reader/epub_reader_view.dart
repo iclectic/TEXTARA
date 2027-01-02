@@ -114,7 +114,7 @@ class _EpubReaderViewState extends ConsumerState<EpubReaderView> {
         if (idx >= 0) restoreIndex = idx;
       }
 
-      if (restoreIndex > 0 && restoreIndex < loaded.length) {
+      if (restoreIndex >= 0 && restoreIndex < loaded.length) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_pageController.hasClients) {
             _pageController.jumpToPage(restoreIndex);
