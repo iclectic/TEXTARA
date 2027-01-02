@@ -50,3 +50,14 @@ above. Try a targeted compatible pdfrx_engine lockfile update first, keeping
 pdfrx 2.x. If needed, use a compatible 2.x pair. Check the exact lockfile
 diff, run the full screen test and CI. No direct major upgrade or changes
 to the package cache source. Revert with the import tests and job change.
+
+The resolver kept 0.4.4 because pdf 3.11.3 caps image below 4.6.0. The
+engine fix (0.4.6+) needs image 4.8.0 or later. The dry run resolves
+pdfrx_engine 0.4.7, pdf 3.12.0 and image 4.11.0. Use pdfrx ^2.4.8
+as the lowest 2.x patch requiring the fixed engine. Review these four
+packages only, including PDF export compatibility.
+
+The first resolved set fixed the PDF compiler error but image 4.11.0
+calls ZLibDecoder.decodeLazy, unavailable in archive 4.0.9. pdf 3.12.0
+requires archive below 4.1.0. Constrain image to 4.10.2 (JPEG allocation
+guard) through versions below 4.11.0 until those constraints change.

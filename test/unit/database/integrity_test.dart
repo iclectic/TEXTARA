@@ -108,6 +108,26 @@ void main() {
       }
     });
   }
+  test('exported highlights produce a PDF the importer accepts', () async {
+    final db = await helper.database;
+    await db.execute(
+      "INSERT INTO books(id,title,file_path,format,date_added) VALUES('b','Title','book.epub','epub','2025-01-01')",
+    );
+    await db.execute(
+      "INSERT INTO highlights(id,book_id,selected_text,note,start_offset,end_offset,created_at,updated_at) VALUES('h','b','quote','note',0,5,'2025-01-01','2025-01-01')",
+    );
+    final path = await ExportService.create().exportHighlightsToPdf(
+      'b',
+      'Title',
+    );
+    final result = await ImportService.create().importFile(path);
+    expect(result.success, isTrue, reason: result.errorMessage);
+    expect(
+      await File(result.book!.filePath).readAsBytes(),
+      await File(path).readAsBytes(),
+    );
+  });
+
   test(
     'restore rolls back and preserves newer local sessions and book files',
     () async {
