@@ -38,3 +38,15 @@ Cancellation finishes the current write. Count untouched files separately
 from skips and failures. The queue is in memory and cannot survive process
 termination. No schema or dependency change. Revert the squash commit to
 restore the previous UI and batch loop without touching stored files.
+
+## Test prerequisite discovered during implementation
+
+The new LibraryScreen widget test reaches the real reader imports. On Dart
+3.14.4, pdfrx_engine 0.4.4 fails to compile pdf_file_cache.dart lines 380
+and 382 because the nullable cache loses promotion. Existing tests only
+mount parts of the screen. This blocks the job test and the app import tree
+(benefit 5, risk 2, effort 1). Amend the no-dependency-change assumption
+above. Try a targeted compatible pdfrx_engine lockfile update first, keeping
+pdfrx 2.x. If needed, use a compatible 2.x pair. Check the exact lockfile
+diff, run the full screen test and CI. No direct major upgrade or changes
+to the package cache source. Revert with the import tests and job change.
