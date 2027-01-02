@@ -61,3 +61,12 @@ The first resolved set fixed the PDF compiler error but image 4.11.0
 calls ZLibDecoder.decodeLazy, unavailable in archive 4.0.9. pdf 3.12.0
 requires archive below 4.1.0. Constrain image to 4.10.2 (JPEG allocation
 guard) through versions below 4.11.0 until those constraints change.
+
+## Review follow-up
+
+Refreshing books after a queued import invalidates the previous
+BooksNotifier. A slow getAllBooks can then complete on a disposed notifier.
+Add a regression in test/unit/library_repository_test.dart for late success
+and error and guard loadBooks in providers/library_providers.dart. This
+protects refreshes during startup and consecutive shares. Revert together
+with the command.

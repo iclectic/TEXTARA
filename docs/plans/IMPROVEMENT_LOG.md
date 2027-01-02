@@ -34,6 +34,8 @@ for busy shares since the OS queue has already handed over those files.
   The initial 15 focused tests passed, including PDF export and reimport.
 - Diff review found that even a failed replacement can change the library.
   Kept refresh after failures and added a test distinguishing skipped files.
+  Reproduced a StateError on overlapping refreshes and guarded BooksNotifier
+  against late results and errors after disposal.
 - Next check [#24](https://github.com/iclectic/TEXTARA/pull/24) and
   [#26](https://github.com/iclectic/TEXTARA/pull/26) before addressing
   remaining replacement, parse, index and cleanup risks. Review diagnostics

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -71,6 +73,30 @@ void main() {
       expect(state.hasValue, isTrue);
       expect(state.value, books);
     });
+
+    test(
+      'import refresh ignores late books and errors from disposed loads',
+      () async {
+        final repository = _FakeLibraryRepository();
+        final old = Completer<List<Book>>();
+        final middle = Completer<List<Book>>();
+        final newest = [_book(id: 'fresh')];
+        final responses = [old.future, middle.future, Future.value(newest)];
+        when(repository.getAllBooks).thenAnswer((_) => responses.removeAt(0));
+        final container = ProviderContainer(
+          overrides: [libraryRepositoryProvider.overrideWithValue(repository)],
+        );
+        addTearDown(container.dispose);
+        container.read(booksProvider);
+        expect(container.refresh(booksProvider).isLoading, isTrue);
+        expect(container.refresh(booksProvider).isLoading, isTrue);
+        await _waitUntilLoaded(container);
+        middle.completeError(Exception('stale'));
+        old.complete([_book(id: 'stale')]);
+        await Future<void>.delayed(Duration.zero);
+        expect(container.read(booksProvider).requireValue, newest);
+      },
+    );
 
     test('toggleFavourite refreshes the book list', () async {
       final repository = _FakeLibraryRepository();

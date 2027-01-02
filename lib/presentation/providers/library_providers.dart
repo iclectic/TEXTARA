@@ -112,12 +112,13 @@ class BooksNotifier extends StateNotifier<AsyncValue<List<Book>>> {
   }
 
   Future<void> loadBooks() async {
+    if (!mounted) return;
     try {
       state = const AsyncValue.loading();
       final books = await _repository.getAllBooks();
-      state = AsyncValue.data(books);
+      if (mounted) state = AsyncValue.data(books);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (mounted) state = AsyncValue.error(e, st);
     }
   }
 
