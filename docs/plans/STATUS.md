@@ -7,7 +7,7 @@ Initial audit 7892d96. Rechecked against d11755c on 2027-01-02, with import job 
 - Done 1.1 split, DAO access, contracts and characterization — providers/{database,library,reader,settings,threads,import}_providers, domain/repositories/, data/repositories/, test/unit/library_repository_test.
 - Done 1.2 parity, membership and transactional merge restore — test/unit/database/integrity_test, data/database/database_helper and data/services/export_service. Existing local files take priority. Backups reference local paths and cannot transfer files between devices.
 - Done 1.1 and 1.3 for EPUB capture — providers/threads_providers exposes save and unlink, maps persistence errors and refreshes evidence, highlights and counts. data/database/idea_thread_dao commits related writes together. See test/unit/database/highlight_capture_test and test/widget/annotation_editor_test.
-- Done 1.1 import command and 1.3 picker and file errors — providers/import_providers, data/services/import_service, widgets/library/import_dialogs, test/unit/import_progress_test. Picker and shared jobs run in order and refresh books and search after a write.
+- Done 1.1 import command and 1.3 picker and file errors — providers/import_providers, data/services/import_service, widgets/library/import_dialogs, test/unit/import_progress_test. Picker and shared jobs run in order and refresh books and search after successful or failed attempts.
 - Partial 1.3 other failure paths, 1.4 lint and exit integrity. Duplicate replacement deletes first. EPUB parsing and indexing can silently fail. Book and index writes still need a transaction and cleanup tests — data/services/import_service, analysis_options.yaml.
 - Done 1.2 schema, transactional upgrade callbacks, single-source tags and retained search design — docs/architecture/schema.md, data/database/database_helper.
 - Done 1.3 hooks and missing-file views — main.dart, core/errors/local_error_log, screens/reader/{epub,pdf}_reader_view.
@@ -65,7 +65,7 @@ Initial audit 7892d96. Rechecked against d11755c on 2027-01-02, with import job 
 - Done 7.2 FFI, mocktail, unit tests, reader chrome, library and analysis workflow — pubspec.yaml, test/unit/, test/widget/, .github/workflows/flutter-ci.yml.
 - Done 7.3 visible errors, retry, empty views and per-file summary — widgets/common/async_state_views, widgets/library/import_dialogs, test/widget/import_progress_test.
 - Done 7.2 import progress on LibraryScreen and PDF export to import byte comparison — test/widget/import_progress_test, test/unit/database/integrity_test, pubspec.yaml, pubspec.lock.
-- Partial 7.1–7.2 and exit. Plan to enforce real contrast and target checks, exercise scaled settings, threads, scaled import and search, add typography goldens and exercise real import through restore in CI. test/a11y/accessibility_guidelines_test, integration_test/knowledge_loop_smoke_test, .github/workflows/flutter-ci.yml.
+- Partial 7.1–7.2 and exit. Plan to enforce real contrast and target checks, exercise settings, threads, import and search at large text sizes, add typography goldens and exercise real import through restore in CI. test/a11y/accessibility_guidelines_test, integration_test/knowledge_loop_smoke_test, .github/workflows/flutter-ci.yml.
 
 ## 8 · Release
 

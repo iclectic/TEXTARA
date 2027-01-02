@@ -111,7 +111,8 @@ class ImportProgressNotifier extends StateNotifier<ImportProgress> {
         results.add(await _import(files[i], onDuplicate));
       }
       if (!mounted) return const ImportProgress();
-      if (results.any((r) => r.success && !r.skipped)) _refresh();
+      // A failed replacement may already have changed the library.
+      if (results.any((r) => !r.skipped)) _refresh();
       return ImportProgress(
         files: files,
         results: List.unmodifiable(results),

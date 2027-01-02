@@ -80,6 +80,26 @@ void main() {
     },
   );
 
+  test(
+    'refreshes after a failed write but leaves duplicate skips alone',
+    () async {
+      const path = '/duplicate.pdf';
+      when(() => service.importFile(path, onDuplicate: resolve)).thenAnswer(
+        (_) async => const ImportResult(success: true, skipped: true),
+      );
+      await notifier.run(paths: [path], onDuplicate: resolve);
+      expect(refreshes, 0);
+
+      when(() => service.importFile(path, onDuplicate: resolve)).thenAnswer(
+        (_) async =>
+            const ImportResult(success: false, errorMessage: 'Storage full'),
+      );
+      final failed = await notifier.run(paths: [path], onDuplicate: resolve);
+      expect(failed.results.single.errorMessage, 'Storage full');
+      expect(refreshes, 1);
+    },
+  );
+
   test('picker error and dismissal release the command for retry', () async {
     when(service.pickFiles).thenThrow(Exception('private path'));
     final states = <ImportProgress>[];
