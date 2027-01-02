@@ -1,0 +1,40 @@
+# Reliable import jobs · 2027-01-02
+
+## Evidence and scope
+
+Baseline d11755c passed ./tool/check.sh (141 tests and a smoke test).
+Priority follows PLAN.md 1.1, 1.3 and 2.4. Scores run from 1 to 5, higher
+means more benefit, greater risk of changing behavior or more work.
+
+| Finding | Benefit | Risk | Effort | Decision |
+| --- | --- | --- | --- | --- |
+| LibraryScreen creates placeholders with the first name. Both hosts only count files and can leave progress stuck. | 5 | 2 | 3 | Track real selections and outcomes in one command. |
+| IncomingImportHost can overwrite picker state. IncomingBridge breaks on an empty reply even when another notification arrived. | 5 | 2 | 2 | Queue shares and honor a pending drain. |
+| ImportService checks cancellation before yielding between batches. File 11 can still start. | 4 | 1 | 1 | Check immediately before each file. |
+| Replacement deletes the original first and EPUB parse and indexing errors are silent. | 5 | 4 | 4 | Review overlapping PRs #24 and #26 once landed. |
+| LocalErrorLog includes raw exceptions and previous entries in exports. | 5 | 2 | 2 | Separate diagnostics change. |
+| Onboarding replaces the route containing the incoming host. Native staging prefixes filenames and copies on the main thread. | 4 | 3 | 3 | Separate lifecycle and platform tests. |
+| Major file_picker and pdfrx updates and obsolete sqlite3_flutter_libs dependency | 2 | 3 | 3 | Defer pending platform validation. |
+
+## Implementation
+
+1. In lib/data/services/import_service.dart expose picker names and nullable
+   paths. Keep validation, storage and duplicate resolution in importFile.
+   Give unexpected failures a safe message without exception details.
+2. Move the loop into lib/presentation/providers/import_providers.dart.
+   Claim the job before selection, ignore repeat taps, serialize native
+   batches, preserve successful files and release in finally. Refresh books
+   and search after a successful write. In data/services/incoming_bridge.dart
+   recheck pending notifications after an empty result.
+3. Wire screens/library/library_screen.dart and widgets/shell/incoming_import_host.dart
+   to the command and shared dialogs under widgets/library/. Disable the
+   library_empty_state.dart action while busy. Announce counts and cancellation.
+4. Add test/unit/ and test/widget/ coverage for mixed results, repeated names,
+   inaccessible files, picker failure and dismissal, queueing, cancellation
+   during and between files, the bridge race and visible progress. Run focused
+   tests, ./tool/check.sh and hosted CI.
+
+Cancellation finishes the current write. Count untouched files separately
+from skips and failures. The queue is in memory and cannot survive process
+termination. No schema or dependency change. Revert the squash commit to
+restore the previous UI and batch loop without touching stored files.
