@@ -65,6 +65,31 @@ class _BookDetailsSheetState extends ConsumerState<BookDetailsSheet> {
     super.dispose();
   }
 
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove this book?'),
+        content: const Text(
+          'This deletes the local file, highlights, bookmarks, and Idea Thread evidence from this book.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await ref.read(booksProvider.notifier).deleteBook(widget.book.id);
+    if (mounted) Navigator.pop(context);
+  }
+
   Future<void> _save() async {
     final tags = _tags.text
         .split(',')
@@ -200,6 +225,14 @@ class _BookDetailsSheetState extends ConsumerState<BookDetailsSheet> {
               ),
               const SizedBox(height: LeafTokens.spaceLg),
               FilledButton(onPressed: _save, child: const Text('Save')),
+              const SizedBox(height: LeafTokens.spaceSm),
+              TextButton(
+                onPressed: _delete,
+                child: Text(
+                  'Remove from library',
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
             ],
           ),
         ),

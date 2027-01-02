@@ -246,6 +246,29 @@ class IdeaThreadDao {
     );
   }
 
+  Future<List<ThreadHighlightLink>> getLinksForHighlight(
+    String highlightId,
+  ) async {
+    final db = await _db;
+    final maps = await db.query(
+      'thread_highlights',
+      where: 'highlight_id = ?',
+      whereArgs: [highlightId],
+      orderBy: 'sort_order ASC',
+    );
+    return maps
+        .map(
+          (map) => ThreadHighlightLink(
+            threadId: map['thread_id'] as String,
+            highlightId: map['highlight_id'] as String,
+            reflection: map['reflection'] as String?,
+            sortOrder: map['sort_order'] as int,
+            addedAt: DateTime.parse(map['added_at'] as String),
+          ),
+        )
+        .toList();
+  }
+
   Future<List<ThreadHighlightLink>> getAllHighlightLinks() async {
     final db = await _db;
     final maps = await db.query('thread_highlights', orderBy: 'sort_order ASC');

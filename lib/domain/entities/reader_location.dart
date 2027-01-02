@@ -22,12 +22,15 @@ class ReaderLocation extends Equatable {
       totalPages > 0 ? (pageIndex / totalPages).clamp(0.0, 1.0) : 0.0;
 
   /// Honest chrome label: "Chapter 3 of 12" or "Page 3 of 12".
+  ///
+  /// EPUB [pageIndex] is a 0-based chapter index. PDF [pageIndex] is the
+  /// 1-based page number reported by the PDF viewer.
   String get positionLabel {
-    final current = pageIndex + 1;
     final total = totalPages < 1 ? 1 : totalPages;
     if (isEpub) {
-      return 'Chapter $current of $total';
+      return 'Chapter ${pageIndex + 1} of $total';
     }
+    final current = pageIndex < 1 ? 1 : pageIndex;
     return 'Page $current of $total';
   }
 

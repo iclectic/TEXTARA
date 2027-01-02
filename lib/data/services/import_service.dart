@@ -148,7 +148,12 @@ class ImportService {
           publisher = _epubParser.extractPublisher(peek);
           totalPages = _epubParser.estimateTotalPages(peek);
         } catch (_) {
-          // Fall through with filename metadata.
+          return ImportResult(
+            success: false,
+            errorMessage:
+                'This EPUB could not be read. The file may be damaged or incomplete.',
+            sourceFileName: sourceName,
+          );
         }
       }
 
@@ -158,6 +163,7 @@ class ImportService {
         fileSizeBytes: fileSize,
       );
 
+      var replacing = false;
       if (existing != null && onDuplicate != null) {
         final incomingStub = Book(
           id: existing.id,
@@ -177,16 +183,17 @@ class ImportService {
             sourceFileName: sourceName,
           );
         }
-        if (resolution == DuplicateResolution.replace) {
-          await _bookDao.deleteBook(existing.id);
-          await _fileStorage.deleteBookFile(existing.filePath);
-          await _fileStorage.deleteCoverFile(existing.coverPath);
-        }
+        replacing = resolution == DuplicateResolution.replace;
         // keepBoth falls through to insert a new row.
       }
 
-      final bookId = _uuid.v4();
-      destPath = await _fileStorage.copyBookToLibrary(filePath, bookId);
+      // Copy and parse before touching an existing book. A failed replace
+      // must leave the original file, notes, and progress in place.
+      // Use a fresh copy id so a later replace cannot overwrite the file
+      // the library is currently reading.
+      final bookId = replacing ? existing!.id : _uuid.v4();
+      final copyId = replacing ? _uuid.v4() : bookId;
+      destPath = await _fileStorage.copyBookToLibrary(filePath, copyId);
 
       if (format == BookFormat.epub) {
         try {
@@ -200,13 +207,53 @@ class ImportService {
 
           final coverData = _epubParser.extractCoverImage(epubBook);
           if (coverData != null && coverData.isNotEmpty) {
-            coverPath = await _fileStorage.saveCoverImage(coverData, bookId);
+            coverPath = await _fileStorage.saveCoverImage(coverData, copyId);
           }
 
-          await _indexEpubContent(bookId, epubBook);
+          await _writeEpubIndex(bookId, epubBook, replace: replacing);
         } catch (_) {
-          // Keep the copied file with filename-derived metadata when parse fails.
+          await _fileStorage.deleteBookFile(destPath);
+          if (coverPath != null) {
+            await _fileStorage.deleteCoverFile(coverPath);
+          }
+          return ImportResult(
+            success: false,
+            errorMessage:
+                'This EPUB could not be read. The file may be damaged or incomplete.',
+            sourceFileName: sourceName,
+          );
         }
+      }
+
+      if (replacing) {
+        final previousPath = existing!.filePath;
+        final previousCover = existing.coverPath;
+        final book = existing.copyWith(
+          title: title,
+          author: author,
+          description: description,
+          filePath: destPath,
+          coverPath: coverPath ?? previousCover,
+          fileSizeBytes: fileSize,
+          language: language,
+          publisher: publisher,
+          totalPages: totalPages,
+        );
+        await _bookDao.updateBook(book);
+        if (previousPath != destPath) {
+          await _fileStorage.deleteBookFile(previousPath);
+        }
+        if (coverPath != null &&
+            previousCover != null &&
+            previousCover != coverPath) {
+          await _fileStorage.deleteCoverFile(previousCover);
+        }
+        return ImportResult(
+          success: true,
+          book: book,
+          replaced: true,
+          sourceFileName: sourceName,
+        );
       }
 
       final book = Book(
@@ -228,7 +275,7 @@ class ImportService {
       return ImportResult(
         success: true,
         book: book,
-        replaced: existing != null,
+        replaced: false,
         sourceFileName: sourceName,
       );
     } catch (e) {
@@ -246,23 +293,30 @@ class ImportService {
     }
   }
 
-  Future<void> _indexEpubContent(String bookId, dynamic epubBook) async {
-    try {
-      final chapterTexts = _epubParser.getChapterTexts(epubBook);
-      final db = await DatabaseHelper().database;
-      final batch = db.batch();
-      for (var i = 0; i < chapterTexts.length; i++) {
-        batch.insert('full_text_search', {
-          'book_id': bookId,
-          'chapter_id': chapterTexts[i].key,
-          'content': _securityPolicy.boundedIndexContent(chapterTexts[i].value),
-          'chapter_order': i,
-        });
-      }
-      await batch.commit(noResult: true);
-    } catch (_) {
-      // Full text indexing is best-effort
+  Future<void> _writeEpubIndex(
+    String bookId,
+    dynamic epubBook, {
+    required bool replace,
+  }) async {
+    final chapterTexts = _epubParser.getChapterTexts(epubBook);
+    final db = await DatabaseHelper().database;
+    final batch = db.batch();
+    if (replace) {
+      batch.delete(
+        'full_text_search',
+        where: 'book_id = ?',
+        whereArgs: [bookId],
+      );
     }
+    for (var i = 0; i < chapterTexts.length; i++) {
+      batch.insert('full_text_search', {
+        'book_id': bookId,
+        'chapter_id': chapterTexts[i].key,
+        'content': _securityPolicy.boundedIndexContent(chapterTexts[i].value),
+        'chapter_order': i,
+      });
+    }
+    await batch.commit(noResult: true);
   }
 
   String _extractFileNameWithoutExtension(String path) {

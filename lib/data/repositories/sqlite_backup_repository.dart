@@ -18,9 +18,15 @@ class SqliteBackupRepository implements BackupRepository {
   }
 
   @override
-  Future<BackupData?> importBackup(String filePath) async {
+  Future<BackupData?> importBackup(
+    String filePath, {
+    String? passphrase,
+  }) async {
     try {
-      return await _exportService.importBackup(filePath);
+      return await _exportService.importBackup(
+        filePath,
+        passphrase: passphrase,
+      );
     } catch (e) {
       throw BackupFailure(message: 'Could not restore backup.', cause: e);
     }

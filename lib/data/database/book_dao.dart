@@ -134,6 +134,7 @@ class BookDao {
 
   Future<void> deleteBook(String id) async {
     final db = await _db;
+    await db.delete('full_text_search', where: 'book_id = ?', whereArgs: [id]);
     await db.delete('books', where: 'id = ?', whereArgs: [id]);
   }
 

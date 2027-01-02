@@ -248,6 +248,10 @@ class SettingsScreen extends ConsumerWidget {
       final sealed = EncryptedBackup.seal(plain, passphrase);
       final encPath = plainPath.replaceFirst('.json', '.textara.json');
       await File(encPath).writeAsString(sealed);
+      final plainFile = File(plainPath);
+      if (await plainFile.exists()) {
+        await plainFile.delete();
+      }
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Encrypted backup saved to: $encPath')),
@@ -260,6 +264,36 @@ class SettingsScreen extends ConsumerWidget {
         ),
       );
     }
+  }
+
+  Future<String?> _askPassphrase(BuildContext context) async {
+    final controller = TextEditingController();
+    final passphrase = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Encrypted backup'),
+        content: TextField(
+          controller: controller,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'Passphrase',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Unlock'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return passphrase;
   }
 
   Future<void> _exportDiagnostics(BuildContext context) async {
@@ -290,7 +324,17 @@ class SettingsScreen extends ConsumerWidget {
       if (filePath == null) return;
 
       final exportService = ref.read(exportServiceProvider);
-      final backup = await exportService.importBackup(filePath);
+      String? passphrase;
+      final raw = await File(filePath).readAsString();
+      if (raw.contains(EncryptedBackup.magic)) {
+        if (!context.mounted) return;
+        passphrase = await _askPassphrase(context);
+        if (passphrase == null) return;
+      }
+      final backup = await exportService.importBackup(
+        filePath,
+        passphrase: passphrase,
+      );
 
       if (!context.mounted) return;
 
