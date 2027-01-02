@@ -2,12 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:textara/core/constants/enums.dart';
-import 'package:textara/data/services/import_service.dart';
 import 'package:textara/data/services/incoming_bridge.dart';
 import 'package:textara/data/services/incoming_requests.dart';
 import 'package:textara/domain/entities/book.dart';
 import 'package:textara/presentation/providers/app_providers.dart';
+import 'package:textara/presentation/widgets/library/import_dialogs.dart';
 
 /// Listens for books shared into Textara and for `textara://book/<id>` links.
 class IncomingImportHost extends ConsumerStatefulWidget {
@@ -47,6 +46,7 @@ class _IncomingImportHostState extends ConsumerState<IncomingImportHost>
   }
 
   Future<void> _handleRequests(List<IncomingRequest> requests) async {
+    if (!mounted) return;
     final files = requests
         .where((request) => request.kind == IncomingKind.file)
         .map((request) => request.value)
@@ -58,7 +58,7 @@ class _IncomingImportHostState extends ConsumerState<IncomingImportHost>
 
     Book? imported;
     if (files.isNotEmpty) {
-      imported = await _importFiles(files);
+      imported = await runBookImport(context, ref, paths: files);
     }
     if (!mounted) return;
 
@@ -69,100 +69,6 @@ class _IncomingImportHostState extends ConsumerState<IncomingImportHost>
         book: imported,
       );
     }
-  }
-
-  Future<Book?> _importFiles(List<String> paths) async {
-    final progress = ref.read(importProgressProvider.notifier);
-    progress.startImport(
-      paths
-          .map(
-            (path) => ImportJobFile(
-              path: path,
-              fileName: path.split(RegExp(r'[/\\]')).last,
-            ),
-          )
-          .toList(),
-    );
-
-    final results = await ref
-        .read(importServiceProvider)
-        .importPaths(
-          paths,
-          onProgress: (completed, total, fileName) {
-            progress.updateProgress(completed, fileName);
-          },
-          isCancelled: () => progress.isCancelled,
-          onDuplicate: _resolveDuplicate,
-        );
-    progress.completeImport();
-    if (!mounted) return null;
-
-    await ref.read(booksProvider.notifier).loadBooks();
-    if (!mounted) return null;
-    _showSummary(results);
-
-    final imported = results
-        .where(
-          (result) => result.success && result.book != null && !result.skipped,
-        )
-        .map((result) => result.book!)
-        .toList();
-    if (imported.length == 1) return imported.first;
-    return null;
-  }
-
-  Future<DuplicateResolution> _resolveDuplicate(
-    Book existing,
-    Book incoming,
-  ) async {
-    if (!mounted) return DuplicateResolution.skip;
-    final choice = await showDialog<DuplicateResolution>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Duplicate book'),
-        content: Text(
-          '"${existing.title}" by ${existing.author} is already in your library. What would you like to do?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, DuplicateResolution.skip),
-            child: const Text('Skip'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(context, DuplicateResolution.replace),
-            child: const Text('Replace'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(context, DuplicateResolution.keepBoth),
-            child: const Text('Keep both'),
-          ),
-        ],
-      ),
-    );
-    return choice ?? DuplicateResolution.skip;
-  }
-
-  void _showSummary(List<ImportResult> results) {
-    if (!mounted || results.isEmpty) return;
-    final successCount = results.where((r) => r.success && !r.skipped).length;
-    final skippedCount = results.where((r) => r.skipped).length;
-    final failures = results.where((r) => !r.success).toList();
-    final parts = <String>[];
-    if (successCount > 0) {
-      parts.add(
-        successCount == 1 ? '1 book imported' : '$successCount books imported',
-      );
-    }
-    if (skippedCount > 0) parts.add('$skippedCount skipped');
-    if (failures.isNotEmpty) parts.add('${failures.length} failed');
-    final message = parts.isEmpty
-        ? 'Nothing was imported.'
-        : '${parts.join(', ')}.';
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openBookId(String id) async {

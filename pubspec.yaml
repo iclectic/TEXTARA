@@ -29,7 +29,9 @@ dependencies:
   html: ^0.15.5
 
   # PDF (2.x required for Dart 3.14; 1.x fails null-safety compile)
-  pdfrx: ^2.2.15
+  pdfrx: ^2.4.8
+  # image 4.11 uses decodeLazy, unavailable in the archive 4.0.x required by pdf.
+  image: ">=4.10.2 <4.11.0"
 
   # UI and design
   shimmer: ^3.0.0

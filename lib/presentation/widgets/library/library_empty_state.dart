@@ -3,7 +3,7 @@ import 'package:textara/core/constants/app_constants.dart';
 import 'package:textara/core/theme/leaf_tokens.dart';
 
 class LibraryEmptyState extends StatelessWidget {
-  final VoidCallback onImport;
+  final VoidCallback? onImport;
 
   const LibraryEmptyState({super.key, required this.onImport});
 
