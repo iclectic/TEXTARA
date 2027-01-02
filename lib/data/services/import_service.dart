@@ -1,6 +1,5 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
-import 'package:textara/core/constants/app_constants.dart';
 import 'package:textara/core/constants/enums.dart';
 import 'package:textara/data/database/book_dao.dart';
 import 'package:textara/data/database/database_helper.dart';
@@ -9,6 +8,8 @@ import 'package:textara/data/services/file_storage_service.dart';
 import 'package:textara/data/services/import_security_policy.dart';
 import 'package:textara/domain/entities/book.dart';
 import 'package:uuid/uuid.dart';
+
+typedef ImportSelection = ({String name, String? path});
 
 class ImportResult {
   final bool success;
@@ -54,58 +55,16 @@ class ImportService {
     );
   }
 
-  Future<List<ImportResult>> pickAndImportFiles({
-    void Function(int completed, int total, String? fileName)? onProgress,
-    bool Function()? isCancelled,
-    DuplicateResolver? onDuplicate,
-  }) async {
+  Future<List<ImportSelection>> pickFiles() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['epub', 'pdf'],
       allowMultiple: true,
     );
-
-    if (result == null || result.files.isEmpty) {
-      return [];
-    }
-
-    final paths = result.files
-        .where((f) => f.path != null)
-        .map((f) => f.path!)
-        .toList();
-
-    return importPaths(
-      paths,
-      onProgress: onProgress,
-      isCancelled: isCancelled,
-      onDuplicate: onDuplicate,
-    );
-  }
-
-  Future<List<ImportResult>> importPaths(
-    List<String> paths, {
-    void Function(int completed, int total, String? fileName)? onProgress,
-    bool Function()? isCancelled,
-    DuplicateResolver? onDuplicate,
-  }) async {
-    final results = <ImportResult>[];
-    final batchSize = AppConstants.importBatchSize;
-
-    for (var i = 0; i < paths.length; i++) {
-      if (isCancelled?.call() == true) break;
-
-      // Soft batching: yield between batches so the UI can paint progress.
-      if (i > 0 && i % batchSize == 0) {
-        await Future<void>.delayed(Duration.zero);
-      }
-
-      final path = paths[i];
-      onProgress?.call(i, paths.length, p.basename(path));
-      final importResult = await importFile(path, onDuplicate: onDuplicate);
-      results.add(importResult);
-      onProgress?.call(i + 1, paths.length, p.basename(path));
-    }
-    return results;
+    if (result == null) return const [];
+    return [
+      for (final file in result.files) (name: file.name, path: file.path),
+    ];
   }
 
   Future<ImportResult> importFile(
@@ -231,7 +190,7 @@ class ImportService {
         replaced: existing != null,
         sourceFileName: sourceName,
       );
-    } catch (e) {
+    } catch (_) {
       if (destPath != null) {
         await _fileStorage.deleteBookFile(destPath);
       }
@@ -240,7 +199,8 @@ class ImportService {
       }
       return ImportResult(
         success: false,
-        errorMessage: 'Import failed: ${e.toString()}',
+        errorMessage:
+            'Could not import this file. Check the file and available storage.',
         sourceFileName: sourceName,
       );
     }

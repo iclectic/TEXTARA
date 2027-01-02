@@ -16,6 +16,7 @@ import 'package:textara/presentation/widgets/common/async_state_views.dart';
 import 'package:textara/presentation/widgets/library/book_details_sheet.dart';
 import 'package:textara/presentation/widgets/library/book_grid_tile.dart';
 import 'package:textara/presentation/widgets/library/book_list_tile.dart';
+import 'package:textara/presentation/widgets/library/import_dialogs.dart';
 import 'package:textara/presentation/widgets/library/library_empty_state.dart';
 import 'package:textara/presentation/widgets/library/sort_bottom_sheet.dart';
 
@@ -69,111 +70,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     if (!lowStim) {
       unawaited(HapticFeedback.mediumImpact());
     }
-    final progress = ref.read(importProgressProvider.notifier);
-    final importService = ref.read(importServiceProvider);
-
-    final results = await importService.pickAndImportFiles(
-      onProgress: (completed, total, fileName) {
-        if (completed == 0 && total > 0) {
-          progress.startImport(
-            List.generate(
-              total,
-              (i) => ImportJobFile(
-                path: '',
-                fileName: fileName ?? 'file ${i + 1}',
-              ),
-            ),
-          );
-        }
-        progress.updateProgress(completed, fileName);
-      },
-      isCancelled: () => progress.isCancelled,
-      onDuplicate: (existing, incoming) async {
-        if (!mounted) return DuplicateResolution.keepBoth;
-        final choice = await showDialog<DuplicateResolution>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Duplicate book'),
-            content: Text(
-              '"${existing.title}" by ${existing.author} is already in your library. What would you like to do?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () =>
-                    Navigator.pop(context, DuplicateResolution.skip),
-                child: const Text('Skip'),
-              ),
-              TextButton(
-                onPressed: () =>
-                    Navigator.pop(context, DuplicateResolution.replace),
-                child: const Text('Replace'),
-              ),
-              FilledButton(
-                onPressed: () =>
-                    Navigator.pop(context, DuplicateResolution.keepBoth),
-                child: const Text('Keep both'),
-              ),
-            ],
-          ),
-        );
-        return choice ?? DuplicateResolution.skip;
-      },
-    );
-
-    progress.completeImport();
-    if (!mounted) return;
-
-    final successCount = results.where((r) => r.success && !r.skipped).length;
-    final skippedCount = results.where((r) => r.skipped).length;
-    final failures = results.where((r) => !r.success).toList();
-
-    if (results.isNotEmpty) {
-      await ref.read(booksProvider.notifier).loadBooks();
-      if (!mounted) return;
-      final parts = <String>[];
-      if (successCount > 0) {
-        parts.add(
-          successCount == 1
-              ? '1 book imported'
-              : '$successCount books imported',
-        );
-      }
-      if (skippedCount > 0) {
-        parts.add('$skippedCount skipped');
-      }
-      if (failures.isNotEmpty) {
-        parts.add('${failures.length} failed');
-      }
-
-      if (failures.isNotEmpty) {
-        final details = failures
-            .map((r) {
-              final name = r.sourceFileName ?? 'Unknown file';
-              final reason = r.errorMessage ?? 'Unknown error';
-              return '• $name — $reason';
-            })
-            .join('\n');
-        await showDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Import summary'),
-            content: SingleChildScrollView(
-              child: Text('${parts.join(', ')}.\n\n$details'),
-            ),
-            actions: [
-              FilledButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('${parts.join(', ')}.')));
-      }
-    }
+    await runBookImport(context, ref);
   }
 
   Future<void> _openBook(Book book, {String? chapterId}) async {
@@ -310,7 +207,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       body: Column(
         children: [
           if (!_isSearching) _buildFilterChips(theme),
-          if (importProgress.isImporting)
+          if (importProgress.currentFileName != null)
             Material(
               color: theme.colorScheme.primaryContainer,
               child: Padding(
@@ -332,22 +229,27 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        importProgress.currentFileName == null
-                            ? 'Importing ${importProgress.completed}/${importProgress.total}…'
-                            : 'Importing ${importProgress.currentFileName} '
-                                  '(${importProgress.completed}/${importProgress.total})',
-                        style: theme.textTheme.bodySmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          importProgress.cancelled
+                              ? 'Stopping after this file…'
+                              : 'Importing ${importProgress.completed + 1}/${importProgress.total} · ${importProgress.currentFileName}',
+                          style: theme.textTheme.bodySmall,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => ref
-                          .read(importProgressProvider.notifier)
-                          .requestCancel(),
-                      child: const Text('Cancel'),
-                    ),
+                    if (importProgress.completed + 1 < importProgress.total)
+                      TextButton(
+                        onPressed: importProgress.cancelled
+                            ? null
+                            : () => ref
+                                  .read(importProgressProvider.notifier)
+                                  .requestCancel(),
+                        child: const Text('Cancel'),
+                      ),
                   ],
                 ),
               ),
@@ -362,7 +264,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 : isSearching
                 ? _buildSearchBody(theme)
                 : books.isEmpty
-                ? LibraryEmptyState(onImport: _importBooks)
+                ? LibraryEmptyState(
+                    onImport: importProgress.isImporting ? null : _importBooks,
+                  )
                 : _buildBooksList(books, viewMode),
           ),
         ],
